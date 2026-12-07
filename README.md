@@ -40,6 +40,10 @@ El proyecto y la memoria se guardan en el navegador (IndexedDB). Al redactar, la
 - Los nombres propios no se enmascaran: no incluyas datos personales de terceros que no quieras enviar al proveedor.
 - Probada con IA y OpenAlex simulados (flujo completo, marcas, exportaciones, idiomas, móvil); no se ha probado aquí con una clave real.
 
+## Novedades de la versión 3.1
+
+- Modo «Proyecto de I+D+i de una empresa» (curso PymIA): se elige en el paso 1 o se abre con `?modo=empresa`. Secciones propias (estado de la técnica y novedad, plan de trabajo, la empresa y su capacidad, mercado y plan de explotación, impacto en la empresa, presupuesto y justificación), criterios genéricos de I+D+i empresarial y un encargo a la IA que tiene en cuenta productos y patentes además de la literatura. Ninguna cifra se inventa. El modo de investigación no cambia; el ejemplo sigue siendo un proyecto de investigación.
+
 ## Novedades de la versión 3.0
 
 - Simplificada para cualquier investigador y cualquier convocatoria: dos pasos (proyecto y memoria) en lugar de cinco, sin plantillas de organismos concretos; se pegan los criterios de la convocatoria.
@@ -55,7 +59,7 @@ Fernando Borrás Rocher (Universidad Miguel Hernández de Elche). ORCID: [0000-0
 
 ## Cómo citar
 
-Borrás Rocher, F. (2026). *GrantWriter* (versión 3.0.0) [Software]. Universidad Miguel Hernández de Elche. https://doi.org/10.5281/zenodo.21423319
+Borrás Rocher, F. (2026). *GrantWriter* (versión 3.1.0) [Software]. Universidad Miguel Hernández de Elche. https://doi.org/10.5281/zenodo.21423319
 
 El DOI es el de concepto: apunta siempre a la última versión. GitHub ofrece la cita en APA y BibTeX con el botón *Cite this repository*, a partir de `CITATION.cff`.
 

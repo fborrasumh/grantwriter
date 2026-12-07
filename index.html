@@ -504,6 +504,7 @@ mark.fa-comp{background:#FFF1B8;color:#5A4300;border-radius:4px;padding:0 2px}ma
   <header class="sh" style="--c:#6B4FD8"><div class="sh-ico"><svg class="i"><use href="#i-pencil"/></svg></div><div><p class="sh-step" data-i18n="s.paso1">Paso 1 de 2</p><h2 data-i18n="s.proyecto">Tu proyecto</h2><p class="sh-lede" data-i18n="s.proyecto.lede">Cuanto más concreto seas, menos tendrás que completar después. Los datos que no des (importes, socios, cifras) no se inventarán.</p></div></header>
   <div class="card"><div class="actions" style="margin-top:0"><button class="btn btn-ghost btn-sm" id="btnCargaEj" type="button"><svg class="i"><use href="#i-eye"/></svg><span data-i18n="s.cargaej">Rellenar con un proyecto de ejemplo</span></button><button class="btn btn-ghost btn-sm" id="btnVaciar" type="button"><svg class="i"><use href="#i-trash"/></svg><span data-i18n="s.vaciar">Empezar de cero</span></button></div></div>
   <div class="card">
+    <div class="field" id="modoBox"></div>
     <div class="grid2">
       <div class="field"><label for="fConv" data-i18n="s.conv">Convocatoria</label><input type="text" id="fConv" data-f="conv" placeholder="Horizonte Europa, Plan Estatal, una fundación…" data-i18n-attr="placeholder:s.conv.ph"></div>
       <div class="field"><label for="fTitulo" data-i18n="s.titulo">Título del proyecto</label><input type="text" id="fTitulo" data-f="titulo"></div>
@@ -1714,6 +1715,7 @@ document.addEventListener('click', e => { if (e.target.id === 'btnCont') go(2); 
 
 /* ── pantalla 1: el proyecto ── */
 function pintaProyecto() {
+  pintaModo();
   $$('[data-f]').forEach(el => { el.value = S.f[el.dataset.f] || ''; });
   $('secs').innerHTML = SECS.map(([k, n]) => `<label class="${S.secs.includes(k) ? 'fa-on' : ''}"><input type="checkbox" value="${k}" ${S.secs.includes(k) ? 'checked' : ''}>${esc(t(n))}</label>`).join('');
   $$('#secs input').forEach(c => c.onchange = () => { S.secs = SECS.map(s => s[0]).filter(k => k === c.value ? c.checked : S.secs.includes(k)); c.parentNode.classList.toggle('fa-on', c.checked); pintaCoste(); guarda(); });
@@ -1758,7 +1760,7 @@ $('envioSi').onclick = () => cierraEnvio(true); $('envioNo').onclick = () => cie
 function infoProyecto() {
   const f = S.f, v = x => (x || '').trim();
   return `CONVOCATORIA: ${v(f.conv) || '[no indicada]'}
-CRITERIOS DE EVALUACIÓN: ${v(f.crit) || CRIT_DEF}
+CRITERIOS DE EVALUACIÓN: ${v(f.crit) || critDef()}${S.modo === 'empresa' ? '\nTIPO: proyecto de I+D+i de una empresa' : ''}
 TÍTULO: ${v(f.titulo) || '[no indicado]'}
 PROYECTO: ${v(f.desc)}
 EQUIPO Y DATOS DISPONIBLES: ${v(f.equipo) || '[no indicados]'}${S.docs.length ? '\nDOCUMENTOS DE APOYO (extractos):\n' + S.docs.slice(0, 4).map(d => `— ${d.nombre}: ${d.texto.slice(0, 3000)}`).join('\n') : ''}`;
@@ -1815,13 +1817,13 @@ async function redactar() {
     for (let i = 0; i < secs.length; i++) {
       const k = secs[i], def = SECS.find(s => s[0] === k);
       prog('Redactando «{0}» ({1} de {2})…', [{sec: k}, i + 1, secs.length]);
-      res.secciones[k] = (await llm([{role: 'system', content: `Eres redactor experto de memorias de proyectos para ${conv}. Escribes de forma rigurosa, concreta y convincente, orientada a los criterios de evaluación, sin exagerar ni prometer lo que el proyecto no sostiene. ${NOINV(l)}`},
+      res.secciones[k] = (await llm([{role: 'system', content: `Eres redactor experto de memorias de proyectos para ${conv}. ${ctxModo()}Escribes de forma rigurosa, concreta y convincente, orientada a los criterios de evaluación, sin exagerar ni prometer lo que el proyecto no sostiene. ${NOINV(l)}`},
         {role: 'user', content: `INFORMACIÓN DEL PROYECTO:\n${info}\n\nLISTA DE REFERENCIAS:\n${lr}\n\nSECCIONES DE LA MEMORIA: ${secs.map(s => SECS.find(x => x[0] === s)[1]).join(' · ')}.\nRedacta solo la sección «${def[1]}»: ${def[2]}. No repitas lo que irá en las otras secciones. Devuelve solo el texto de la sección, sin su título.`}], {max: 1800})).trim();
       await guardaYa();
     }
     prog('Leyendo la memoria con los criterios…');
     const v = await llmJSON([{role: 'system', content: 'Evalúas memorias de proyectos con exigencia y sin complacencia. Respondes SOLO con JSON válido.'},
-      {role: 'user', content: `CRITERIOS: ${S.f.crit.trim() || CRIT_DEF}\n\nMEMORIA:\n${secs.map(k => `## ${SECS.find(x => x[0] === k)[1]}\n${res.secciones[k]}`).join('\n\n').slice(0, 14000)}\n\nPara cada criterio, un comentario breve y concreto de qué está sólido y qué falta. Busca también contradicciones entre secciones (objetivos sin tareas, cifras distintas para lo mismo, promesas del resumen que no se desarrollan). No pongas notas.\nDevuelve {"criterios":[{"nombre":"…","comentario":"…"}],"contradicciones":[{"donde":"secciones","problema":"…"}]}\n${INSTR_IDIOMA()}`}], {max: 1500});
+      {role: 'user', content: `CRITERIOS: ${S.f.crit.trim() || critDef()}\n\nMEMORIA:\n${secs.map(k => `## ${SECS.find(x => x[0] === k)[1]}\n${res.secciones[k]}`).join('\n\n').slice(0, 14000)}\n\nPara cada criterio, un comentario breve y concreto de qué está sólido y qué falta. Busca también contradicciones entre secciones (objetivos sin tareas, cifras distintas para lo mismo, promesas del resumen que no se desarrollan). No pongas notas.\nDevuelve {"criterios":[{"nombre":"…","comentario":"…"}],"contradicciones":[{"donde":"secciones","problema":"…"}]}\n${INSTR_IDIOMA()}`}], {max: 1500});
     res.valor = {criterios: (v.criterios || []).filter(c => c && c.nombre), contradicciones: (v.contradicciones || []).filter(c => c && c.problema)};
     prog('Memoria lista'); PROG.at(-1).st = 'ok'; pintaProg();
     await guardaYa(); go(2);
@@ -1894,7 +1896,7 @@ async function rehacer(s, b) {
   const l = S.res.meta.idioma, def = SECS.find(x => x[0] === s);
   b.disabled = true; b.innerHTML = '<span class="spin"></span> ' + esc(t('Rehaciendo…'));
   try {
-    S.res.secciones[s] = (await llm([{role: 'system', content: `Eres redactor experto de memorias de proyectos para ${S.res.meta.conv || 'la convocatoria'}. ${NOINV(l)}`},
+    S.res.secciones[s] = (await llm([{role: 'system', content: `${ctxModo()}Eres redactor experto de memorias de proyectos para ${S.res.meta.conv || 'la convocatoria'}. ${NOINV(l)}`},
       {role: 'user', content: `INFORMACIÓN DEL PROYECTO:\n${info}\n\nLISTA DE REFERENCIAS:\n${listaRefs(S.res.refs)}\n\nSECCIÓN «${def[1]}» (${def[2]}), VERSIÓN ACTUAL:\n${S.res.secciones[s]}\n\n${q.trim() ? 'CAMBIOS PEDIDOS: ' + q.trim() : 'Escribe una versión nueva y mejor.'}\nDevuelve solo el texto de la sección, sin su título.`}], {max: 1800})).trim();
     await guardaYa(); pintaMemoria(); toast(t('Sección rehecha'));
   } catch (e) { toast(e.message, 8000); b.disabled = false; b.innerHTML = ico('refresh') + esc(t('Rehacer')); }
@@ -1916,8 +1918,89 @@ $('btnMd').onclick = () => { if (sinRes()) return; dl(nombreArch() + '.md', `# $
 $('btnCopiar').onclick = () => { if (sinRes()) return; navigator.clipboard.writeText(`${tituloMem()}\n\n` + cuerpoMd().replace(/^#+ /gm, '')).then(() => toast(t('Memoria copiada')), () => toast(t('No se pudo copiar'))); };
 $('btnWord').onclick = async () => { if (sinRes()) return; try { dl(nombreArch() + '.docx', await wordDeMarkdown(cuerpoMd(), {titulo: tituloMem(), subtitulo: S.res.meta.conv, pie: t('Borrador generado con {0}. Revísalo, complétalo y lee cada trabajo citado antes de enviarlo.', APP_NAME)})); } catch (e) { toast(e.message, 7000); } };
 
+/* ── modo «I+D+i de empresa» (curso PymIA) ──
+   Mismo flujo; cambian las secciones de la memoria, los criterios por defecto y el encargo a la IA:
+   estado de la técnica con productos y patentes además de artículos, capacidad de la empresa,
+   mercado y plan de explotación, impacto en la empresa y presupuesto por partidas. Ninguna cifra se inventa. */
+const SECS_INV = SECS.map(x => x.slice());
+const SECS_E = [
+  ['resumen', 'Resumen', 'lo primero que lee quien evalúa: necesidad, solución, qué es nuevo para el mercado e impacto en la empresa, en 200-250 palabras'],
+  ['antecedentes', 'Estado de la técnica y novedad', 'qué soluciones, productos o patentes existen (con la bibliografía citada), sus límites y qué aporta de nuevo el proyecto'],
+  ['objetivos', 'Objetivos', 'un objetivo general y de tres a cinco específicos, técnicos y medibles'],
+  ['metodologia', 'Plan de trabajo', 'paquetes de trabajo o actividades, quién los hace (personal propio o subcontratado), cronograma, hitos y entregables'],
+  ['empresa', 'La empresa y su capacidad', 'actividad, experiencia, personal técnico que participa y medios disponibles; solo lo que esté en la información'],
+  ['mercado', 'Mercado y plan de explotación', 'a quién se venderá, competencia, modelo de negocio y cómo se llevarán los resultados al mercado; cifras de mercado solo si están en la información'],
+  ['impacto', 'Impacto en la empresa y socioeconómico', 'qué cambia para la empresa (ventas, empleo, internacionalización, productividad) y para la sociedad, con indicadores y su método de medida; cifras solo si están en la información'],
+  ['presupuesto', 'Presupuesto y justificación', 'partidas habituales en I+D+i empresarial (personal, subcontratación, equipos, materiales y otros gastos) y su justificación; los importes solo si están en la información'],
+  ['riesgos', 'Riesgos y plan de contingencia', 'riesgos técnicos, de mercado y de ejecución, probabilidad, impacto y medidas de contingencia']
+];
+const BASICAS_E = ['resumen', 'antecedentes', 'objetivos', 'metodologia', 'empresa', 'mercado', 'impacto', 'presupuesto'];
+const CRIT_DEF_E = 'Grado de innovación y calidad técnica; capacidad de la empresa y plan de explotación; impacto socioeconómico y adecuación del presupuesto.';
+const critDef = () => S.modo === 'empresa' ? CRIT_DEF_E : CRIT_DEF;
+const ctxModo = () => S.modo === 'empresa' ? 'Es un proyecto de I+D+i de una EMPRESA. Escribes para evaluadores de agencias de innovación: el estado de la técnica incluye productos, patentes y soluciones del mercado además de la literatura; destaca qué es nuevo para el mercado, la capacidad de la empresa para ejecutarlo y cómo va a explotar los resultados. ' : '';
+function aplicaModo() { SECS.splice(0, SECS.length, ...(S.modo === 'empresa' ? SECS_E : SECS_INV).map(x => x.slice())); }
+/* textos del HTML que cambian con el modo */
+const MODO_HTML = {
+  'hero.eyebrow': ['heroE.eyebrow', 'Memorias de proyectos de I+D+i · empresas y pymes'],
+  's.crit.opc': ['s.crit.opcE', '(cópialos de las bases; si lo dejas vacío se usan tres genéricos de I+D+i empresarial)'],
+  's.desc': ['s.descE', 'El proyecto: necesidad, solución, qué es nuevo, cómo lo haréis y qué esperáis conseguir']
+};
+const MODO_ATTR = {'s.conv.ph': ['s.conv.phE', 'Una ayuda de I+D+i regional, nacional o europea…'], 's.crit.ph': ['s.crit.phE', 'Innovación · Capacidad de la empresa · Plan de explotación · Presupuesto']};
+function aplicaModoUI() {
+  const E = S.modo === 'empresa';
+  for (const [kP, [kE, esE]] of Object.entries(MODO_HTML)) document.querySelectorAll(`[data-i18n="${kP}"],[data-i18n="${kE}"]`).forEach(el => {
+    if (el._esP === undefined) { el._esP = el._es !== undefined ? el._es : el.innerHTML; el._kP = kP; }
+    if (E) { el.dataset.i18n = kE; el._es = esE; } else { el.dataset.i18n = el._kP; el._es = el._esP; }
+  });
+  for (const [kP, [kE, esE]] of Object.entries(MODO_ATTR)) document.querySelectorAll(`[data-i18n-attr="placeholder:${kP}"],[data-i18n-attr="placeholder:${kE}"]`).forEach(el => {
+    el._esA = el._esA || {}; if (el._phP === undefined) el._phP = el._esA.placeholder ?? el.getAttribute('placeholder');
+    el.dataset.i18nAttr = 'placeholder:' + (E ? kE : kP); el._esA.placeholder = E ? esE : el._phP;
+  });
+  applyI18n();
+}
+function pintaModo() {
+  const b = $('modoBox'); if (!b) return;
+  b.innerHTML = `<label for="selModo">${esc(t('Tipo de proyecto'))}</label><select id="selModo">${[['investigacion', 'Proyecto de investigación'], ['empresa', 'Proyecto de I+D+i de una empresa']].map(([v, l]) => `<option value="${v}"${(S.modo || 'investigacion') === v ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select>`;
+  $('selModo').onchange = e => { S.modo = e.target.value; S.secs = [...(S.modo === 'empresa' ? BASICAS_E : BASICAS)]; S.esEjemplo = false; aplicaModo(); aplicaModoUI(); guarda(); pintaProyecto(); };
+}
+
+Object.assign(I18N.en, {
+"heroE.eyebrow": "R&D&I project proposals · companies and SMEs",
+"s.crit.opcE": "(copy them from the call; if left empty, three generic business R&D&I criteria are used)",
+"s.descE": "The project: need, solution, what is new, how you will do it and what you expect to achieve",
+"s.conv.phE": "A regional, national or European R&D&I grant…",
+"s.crit.phE": "Innovation · Company capacity · Exploitation plan · Budget",
+"Tipo de proyecto": "Type of project",
+"Proyecto de investigación": "Research project",
+"Proyecto de I+D+i de una empresa": "Company R&D&I project",
+"Estado de la técnica y novedad": "State of the art and novelty",
+"Plan de trabajo": "Work plan",
+"La empresa y su capacidad": "The company and its capacity",
+"Mercado y plan de explotación": "Market and exploitation plan",
+"Impacto en la empresa y socioeconómico": "Impact on the company and socio-economic impact"
+});
+Object.assign(I18N.pt, {
+"heroE.eyebrow": "Memórias de projetos de I&D&I · empresas e PME",
+"s.crit.opcE": "(copie-os do regulamento; se ficar vazio usam-se três genéricos de I&D&I empresarial)",
+"s.descE": "O projeto: necessidade, solução, o que é novo, como o farão e o que esperam alcançar",
+"s.conv.phE": "Um apoio de I&D&I regional, nacional ou europeu…",
+"s.crit.phE": "Inovação · Capacidade da empresa · Plano de exploração · Orçamento",
+"Tipo de proyecto": "Tipo de projeto",
+"Proyecto de investigación": "Projeto de investigação",
+"Proyecto de I+D+i de una empresa": "Projeto de I&D&I de uma empresa",
+"Estado de la técnica y novedad": "Estado da técnica e novidade",
+"Plan de trabajo": "Plano de trabalho",
+"La empresa y su capacidad": "A empresa e a sua capacidade",
+"Mercado y plan de explotación": "Mercado e plano de exploração",
+"Impacto en la empresa y socioeconómico": "Impacto na empresa e socioeconómico"
+});
+_D = null;
+
 /* ── arranque ── */
-(async () => { const p = await cargaEstado(); if (p) S = {...S0(), ...p, f: {...S0().f, ...(p.f || {})}}; iniciaUI(); if (S.esEjemplo) aplicaEjemplo(); go(0); })();
+(async () => { const p = await cargaEstado(); if (p) S = {...S0(), ...p, f: {...S0().f, ...(p.f || {})}};
+  const qm = new URLSearchParams(location.search).get('modo');
+  if (['empresa', 'investigacion'].includes(qm) && qm !== (S.modo || 'investigacion')) { S.modo = qm; if (!S.res) S.secs = [...(qm === 'empresa' ? BASICAS_E : BASICAS)]; S.esEjemplo = false; }
+  aplicaModo(); iniciaUI(); aplicaModoUI(); if (S.esEjemplo) aplicaEjemplo(); go(0); })();
 
 </script>
 </body></html>
